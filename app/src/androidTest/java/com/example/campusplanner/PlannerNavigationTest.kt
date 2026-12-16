@@ -1,47 +1,79 @@
 package com.example.campusplanner
 
+import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.room.Room
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.campusplanner.data.PlannerDatabase
+import com.example.campusplanner.data.PlannerRepository
+import com.example.campusplanner.data.StudyModule
+import com.example.campusplanner.state.PlannerViewModel
+import com.example.campusplanner.ui.navigation.PlannerNavHost
+import com.example.campusplanner.ui.theme.CampusPlannerTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 class PlannerNavigationTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createComposeRule()
+
+    private val context: Context
+        get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var database: PlannerDatabase
+
+    @Before
+    fun openPlanner() {
+        database = Room.inMemoryDatabaseBuilder(context, PlannerDatabase::class.java).build()
+        runBlocking { database.plannerDao().insertModule(StudyModule(name = "Databases")) }
+        compose.setContent {
+            CampusPlannerTheme {
+                val model: PlannerViewModel = viewModel { PlannerViewModel(PlannerRepository(database.plannerDao())) }
+                PlannerNavHost(model)
+            }
+        }
+        awaitText(context.getString(R.string.no_upcoming))
+    }
+
+    @After
+    fun closeDatabase() = database.close()
 
     @Test
-    fun assignmentRoutesReturnToTheirCaller() {
-        expectText(R.string.dashboard)
+    fun createsAssignmentAndCancelsEditBackToDetail() {
         tap(R.string.assignments)
         tap(R.string.add_assignment)
-        expectText(R.string.add_assignment_pending)
         tap(R.string.cancel)
-        expectText(R.string.open_sample_assignment)
-
-        tap(R.string.open_sample_assignment)
+        expectText(R.string.no_assignments)
+        tap(R.string.add_assignment)
+        compose.onNode(hasText(context.getString(R.string.assignment_title))).performTextInput("Database lab")
+        tap(R.string.choose_module)
+        compose.onNodeWithText("Databases").performClick()
+        tap(R.string.save)
+        awaitText("Database lab")
+        compose.onNodeWithText("Database lab").performClick()
         expectText(R.string.assignment_detail)
-        compose.onNodeWithText(
-            compose.activity.getString(R.string.assignment_detail_pending, 1L)
-        ).assertIsDisplayed()
         tap(R.string.edit_assignment)
-        compose.onNodeWithText(
-            compose.activity.getString(R.string.edit_assignment_pending, 1L)
-        ).assertIsDisplayed()
         tap(R.string.cancel)
         expectText(R.string.assignment_detail)
         pressBack()
-        expectText(R.string.open_sample_assignment)
-        tap(R.string.back)
-        expectText(R.string.dashboard)
+        compose.onNodeWithText("Database lab").assertIsDisplayed()
     }
 
     @Test
     fun dashboardLinksOpenModulesAndStudyEnvironment() {
         tap(R.string.modules)
-        expectText(R.string.modules_pending)
+        compose.onNodeWithText("Databases").assertIsDisplayed()
         tap(R.string.back)
         tap(R.string.study_environment)
         expectText(R.string.environment_pending)
@@ -50,10 +82,16 @@ class PlannerNavigationTest {
     }
 
     private fun tap(label: Int) {
-        compose.onNodeWithText(compose.activity.getString(label)).performClick()
+        compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
     }
 
     private fun expectText(label: Int) {
-        compose.onNodeWithText(compose.activity.getString(label)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(label)).assertIsDisplayed()
+    }
+
+    private fun awaitText(text: String) {
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

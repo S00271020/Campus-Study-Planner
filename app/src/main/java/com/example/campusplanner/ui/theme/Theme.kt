@@ -34,6 +34,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 @Composable
+// Called by MainActivity.
 fun CampusPlannerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+

@@ -3,100 +3,278 @@ package com.example.campusplanner.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.campusplanner.R
-
-// This sample exists only to make the detail and edit routes reachable during development.
-private const val SAMPLE_ASSIGNMENT_ID = 1L
+import com.example.campusplanner.state.PlannerData
+import com.example.campusplanner.state.WriteState
+import com.example.campusplanner.state.isOverdue
+import java.time.LocalDate
 
 @Composable
 internal fun DashboardScreen(
+    data: PlannerData,
+    today: LocalDate,
     onAssignments: () -> Unit,
     onModules: () -> Unit,
     onStudyEnvironment: () -> Unit
 ) {
-    PlannerScreen(
-        title = stringResource(R.string.dashboard),
-        message = stringResource(R.string.dashboard_pending)
-    ) {
-        Button(onClick = onAssignments, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.assignments))
+    PlannerScreen(title = stringResource(R.string.dashboard)) {
+        PlannerContent(data) { planner ->
+            val pending = planner.assignments.filterNot { it.completed }
+            val overdue = pending.count { isOverdue(it, today) }
+            Text(stringResource(R.string.dashboard_totals, pending.size, planner.assignments.size - pending.size, overdue))
+            Text(stringResource(R.string.upcoming_deadlines), style = MaterialTheme.typography.titleMedium)
+            val upcoming = pending.filterNot { isOverdue(it, today) }.take(5)
+            if (upcoming.isEmpty()) Text(stringResource(R.string.no_upcoming))
+            upcoming.forEach { assignment ->
+                Text(stringResource(R.string.assignment_with_date, assignment.title, dateLabel(assignment.dueEpochDay)))
+            }
         }
-        Button(onClick = onModules, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.modules))
-        }
-        Button(onClick = onStudyEnvironment, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.study_environment))
+        Action(R.string.assignments, onAssignments)
+        Action(R.string.modules, onModules)
+        Action(R.string.study_environment, onStudyEnvironment)
+    }
+}
+
+private enum class AssignmentFilter(val label: Int) {
+    All(R.string.filter_all), Pending(R.string.filter_pending), Completed(R.string.filter_completed)
+}
+
+@Composable
+internal fun AssignmentsScreen(
+    data: PlannerData,
+    onAdd: () -> Unit,
+    onOpen: (Long) -> Unit,
+    onBack: () -> Unit
+) {
+    var search by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(AssignmentFilter.All) }
+    var moduleId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    PlannerScreen(title = stringResource(R.string.assignments), onBack = onBack) {
+        Action(R.string.add_assignment, onAdd)
+        PlannerContent(data) { planner ->
+            if (planner.assignments.isEmpty()) {
+                Text(stringResource(R.string.no_assignments))
+            } else {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text(stringResource(R.string.search_assignments)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.completion_filter))
+                ChoiceMenu(
+                    label = stringResource(filter.label),
+                    choices = AssignmentFilter.entries,
+                    choiceLabel = { stringResource(it.label) },
+                    onChoose = { filter = it }
+                )
+                Text(stringResource(R.string.module_filter))
+                val selected = planner.modules.firstOrNull { it.id == moduleId }
+                ChoiceMenu(
+                    label = selected?.name ?: stringResource(R.string.all_modules),
+                    choices = listOf(null) + planner.modules,
+                    choiceLabel = { it?.name ?: stringResource(R.string.all_modules) },
+                    onChoose = { moduleId = it?.id }
+                )
+
+                val results = planner.assignments.filter { assignment ->
+                    val matchesStatus = when (filter) {
+                        AssignmentFilter.All -> true
+                        AssignmentFilter.Pending -> !assignment.completed
+                        AssignmentFilter.Completed -> assignment.completed
+                    }
+                    matchesStatus && (selected == null || assignment.moduleId == selected.id) &&
+                        assignment.title.contains(search.trim(), ignoreCase = true)
+                }
+                if (results.isEmpty()) Text(stringResource(R.string.no_matching_assignments))
+                results.forEach { assignment ->
+                    OutlinedButton(
+                        onClick = { onOpen(assignment.id) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column {
+                            Text(assignment.title)
+                            Text(
+                                stringResource(
+                                    R.string.date_and_status, dateLabel(assignment.dueEpochDay),
+                                    stringResource(if (assignment.completed) R.string.completed else R.string.pending)
+                                )
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-internal fun AssignmentsScreen(onAdd: () -> Unit, onOpen: (Long) -> Unit, onBack: () -> Unit) {
-    PlannerScreen(
-        title = stringResource(R.string.assignments),
-        message = stringResource(R.string.assignments_pending),
-        onBack = onBack
-    ) {
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.add_assignment))
+internal fun ModulesScreen(
+    data: PlannerData,
+    write: WriteState,
+    onSave: (Long?, String) -> Unit,
+    onDelete: (Long) -> Unit,
+    clearWrite: () -> Unit,
+    onBack: () -> Unit
+) {
+    var editDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var showNameError by rememberSaveable { mutableStateOf(false) }
+    var deleteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
+
+    ObserveWrite(submitted, write, onBack) {
+        submitted = false
+        editDialog = false
+        deleteId = null
+        clearWrite()
+    }
+
+    PlannerScreen(title = stringResource(R.string.modules), onBack = onBack) {
+        PlannerContent(data) { planner ->
+            Action(R.string.add_module, {
+                clearWrite()
+                selectedId = null
+                name = ""
+                showNameError = false
+                editDialog = true
+            })
+            if (planner.modules.isEmpty()) Text(stringResource(R.string.no_modules))
+            planner.modules.forEach { module ->
+                Text(module.name, style = MaterialTheme.typography.titleMedium)
+                val inUse = planner.assignments.any { it.moduleId == module.id }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        clearWrite()
+                        selectedId = module.id
+                        name = module.name
+                        showNameError = false
+                        editDialog = true
+                    }) { Text(stringResource(R.string.rename_module)) }
+                    TextButton(
+                        enabled = !inUse,
+                        onClick = {
+                            clearWrite()
+                            deleteId = module.id
+                        }
+                    ) { Text(stringResource(R.string.delete)) }
+                }
+                if (inUse) Text(stringResource(R.string.module_in_use))
+            }
         }
-        Button(
-            onClick = { onOpen(SAMPLE_ASSIGNMENT_ID) },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.open_sample_assignment))
+    }
+
+    val saving = write == WriteState.Saving
+    if (editDialog) {
+        fun dismiss() {
+            if (!saving) {
+                editDialog = false
+                submitted = false
+                clearWrite()
+            }
         }
+        AlertDialog(
+            onDismissRequest = ::dismiss,
+            title = { Text(stringResource(if (selectedId == null) R.string.add_module else R.string.rename_module)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = {
+                            name = it
+                            showNameError = false
+                        },
+                        label = { Text(stringResource(R.string.module_name)) },
+                        singleLine = true,
+                        enabled = !saving,
+                        isError = showNameError,
+                        supportingText = if (showNameError) {
+                            { Text(stringResource(R.string.error_module_name)) }
+                        } else null
+                    )
+                    WriteFeedback(write)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !saving, onClick = {
+                    showNameError = name.isBlank()
+                    if (!showNameError) {
+                        submitted = true
+                        onSave(selectedId, name)
+                    }
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !saving, onClick = ::dismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    deleteId?.let { id ->
+        ConfirmDelete(
+            title = R.string.delete_module,
+            message = R.string.confirm_delete_module,
+            write = write,
+            onCancel = {
+                deleteId = null
+                submitted = false
+                clearWrite()
+            },
+            onDelete = {
+                submitted = true
+                onDelete(id)
+            }
+        )
     }
 }
 
 @Composable
-internal fun AssignmentDetailScreen(assignmentId: Long, onEdit: () -> Unit, onBack: () -> Unit) {
-    PlannerScreen(
-        title = stringResource(R.string.assignment_detail),
-        message = stringResource(R.string.assignment_detail_pending, assignmentId),
-        onBack = onBack
-    ) {
-        Button(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.edit_assignment))
-        }
+internal fun PlannerContent(data: PlannerData, content: @Composable (PlannerData.Ready) -> Unit) {
+    when (data) {
+        PlannerData.Loading -> Text(stringResource(R.string.loading_planner))
+        PlannerData.ReadError -> Text(stringResource(R.string.error_read))
+        is PlannerData.Ready -> content(data)
     }
 }
 
 @Composable
-internal fun AssignmentFormScreen(assignmentId: Long?, onCancel: () -> Unit) {
-    val title = if (assignmentId == null) R.string.add_assignment else R.string.edit_assignment
-    val message = if (assignmentId == null) {
-        stringResource(R.string.add_assignment_pending)
-    } else {
-        stringResource(R.string.edit_assignment_pending, assignmentId)
-    }
-    PlannerScreen(title = stringResource(title), message = message) {
-        TextButton(onClick = onCancel) {
-            Text(stringResource(R.string.cancel))
-        }
+internal fun Action(label: Int, onClick: () -> Unit, enabled: Boolean = true) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(label))
     }
 }
 
-/** Provides a heading, status text and scrollable space for each destination's actions. */
+/** Gives each destination a semantic heading and scrollable space for actions. */
 @Composable
 internal fun PlannerScreen(
     title: String,
-    message: String,
+    message: String? = null,
     onBack: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
@@ -108,16 +286,14 @@ internal fun PlannerScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (onBack != null) {
-            TextButton(onClick = onBack) {
-                Text(stringResource(R.string.back))
-            }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() }
         )
-        Text(message, style = MaterialTheme.typography.bodyLarge)
+        if (message != null) Text(message, style = MaterialTheme.typography.bodyLarge)
         content()
     }
 }

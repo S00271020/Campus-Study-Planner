@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,7 +18,10 @@ import com.example.campusplanner.ui.screens.AssignmentDetailScreen
 import com.example.campusplanner.ui.screens.AssignmentFormScreen
 import com.example.campusplanner.ui.screens.AssignmentsScreen
 import com.example.campusplanner.ui.screens.DashboardScreen
+import com.example.campusplanner.ui.screens.ModulesScreen
 import com.example.campusplanner.ui.screens.PlannerScreen
+import com.example.campusplanner.state.PlannerViewModel
+import com.example.campusplanner.state.WriteState
 
 private const val DASHBOARD = "dashboard"
 private const val ASSIGNMENTS = "assignments"
@@ -29,11 +34,20 @@ private const val CREATE_ASSIGNMENT_ID = 0L
 
 /** Owns the planner back stack and translates screen actions into route changes. */
 @Composable
-internal fun PlannerNavHost() {
+internal fun PlannerNavHost(planner: PlannerViewModel) {
     val navController = rememberNavController()
-    val goBack: () -> Unit = { navController.popBackStack() }
+    val data by planner.data.collectAsStateWithLifecycle()
+    val today by planner.today.collectAsStateWithLifecycle()
+    val write by planner.write.collectAsStateWithLifecycle()
+    val goBack: () -> Unit = {
+        if (planner.write.value != WriteState.Saving) {
+            planner.clearWrite()
+            navController.popBackStack()
+        }
+    }
 
     fun open(route: String) {
+        planner.clearWrite()
         navController.navigate(route) { launchSingleTop = true }
     }
 
@@ -45,6 +59,8 @@ internal fun PlannerNavHost() {
         ) {
             composable(DASHBOARD) {
                 DashboardScreen(
+                    data = data,
+                    today = today,
                     onAssignments = { open(ASSIGNMENTS) },
                     onModules = { open(MODULES) },
                     onStudyEnvironment = { open(STUDY_ENVIRONMENT) }
@@ -52,6 +68,7 @@ internal fun PlannerNavHost() {
             }
             composable(ASSIGNMENTS) {
                 AssignmentsScreen(
+                    data = data,
                     onAdd = { open(ASSIGNMENT_FORM) },
                     onOpen = { id -> open("$ASSIGNMENT_DETAIL/$id") },
                     onBack = goBack
@@ -64,7 +81,12 @@ internal fun PlannerNavHost() {
                 val id = requireNotNull(entry.arguments).getLong(ASSIGNMENT_ID)
                 AssignmentDetailScreen(
                     assignmentId = id,
+                    data = data,
+                    write = write,
                     onEdit = { open("$ASSIGNMENT_FORM?$ASSIGNMENT_ID=$id") },
+                    onSetCompleted = { completed -> planner.setCompleted(id, completed) },
+                    onDelete = { planner.deleteAssignment(id) },
+                    clearWrite = planner::clearWrite,
                     onBack = goBack
                 )
             }
@@ -72,20 +94,29 @@ internal fun PlannerNavHost() {
                 route = "$ASSIGNMENT_FORM?$ASSIGNMENT_ID={$ASSIGNMENT_ID}",
                 arguments = listOf(navArgument(ASSIGNMENT_ID) {
                     type = NavType.LongType
-                    // Room will assign positive IDs, so zero can represent a new assignment.
+                    // Room assigns positive IDs, so zero represents a new assignment.
                     defaultValue = CREATE_ASSIGNMENT_ID
                 })
             ) { entry ->
                 val id = requireNotNull(entry.arguments).getLong(ASSIGNMENT_ID)
+                val assignmentId = id.takeUnless { it == CREATE_ASSIGNMENT_ID }
                 AssignmentFormScreen(
-                    assignmentId = id.takeUnless { it == CREATE_ASSIGNMENT_ID },
-                    onCancel = goBack
+                    assignmentId = assignmentId,
+                    data = data,
+                    today = today,
+                    write = write,
+                    onSave = { draft -> planner.saveAssignment(assignmentId, draft) },
+                    onOpenModules = { open(MODULES) },
+                    onDone = goBack
                 )
             }
             composable(MODULES) {
-                PlannerScreen(
-                    title = stringResource(R.string.modules),
-                    message = stringResource(R.string.modules_pending),
+                ModulesScreen(
+                    data = data,
+                    write = write,
+                    onSave = planner::saveModule,
+                    onDelete = planner::deleteModule,
+                    clearWrite = planner::clearWrite,
                     onBack = goBack
                 )
             }

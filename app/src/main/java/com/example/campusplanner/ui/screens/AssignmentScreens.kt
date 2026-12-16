@@ -1,0 +1,299 @@
+package com.example.campusplanner.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.example.campusplanner.R
+import com.example.campusplanner.data.Assignment
+import com.example.campusplanner.data.StudyModule
+import com.example.campusplanner.state.AssignmentDraft
+import com.example.campusplanner.state.AssignmentValidation
+import com.example.campusplanner.state.PlannerData
+import com.example.campusplanner.state.WriteState
+import java.time.LocalDate
+
+@Composable
+internal fun AssignmentDetailScreen(
+    assignmentId: Long,
+    data: PlannerData,
+    write: WriteState,
+    onEdit: () -> Unit,
+    onSetCompleted: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    clearWrite: () -> Unit,
+    onBack: () -> Unit
+) {
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    ObserveWrite(deleting, write, onBack) {
+        deleting = false
+        confirmDelete = false
+        clearWrite()
+        onBack()
+    }
+
+    val saving = write == WriteState.Saving
+    PlannerScreen(title = stringResource(R.string.assignment_detail), onBack = onBack) {
+        PlannerContent(data) { planner ->
+            val assignment = planner.assignments.firstOrNull { it.id == assignmentId }
+            if (assignment == null) {
+                Text(stringResource(R.string.error_missing_item))
+            } else {
+                Text(assignment.title, style = MaterialTheme.typography.titleLarge)
+                planner.modules.firstOrNull { it.id == assignment.moduleId }?.let {
+                    Text(stringResource(R.string.module_value, it.name))
+                }
+                Text(stringResource(R.string.due_value, dateLabel(assignment.dueEpochDay)))
+                Text(stringResource(if (assignment.completed) R.string.completed else R.string.pending))
+                assignment.description?.let { Text(it) }
+                Action(R.string.edit_assignment, onEdit, enabled = !saving)
+                val completionLabel = if (assignment.completed) R.string.mark_pending else R.string.mark_complete
+                Action(completionLabel, { onSetCompleted(!assignment.completed) }, enabled = !saving)
+                TextButton(enabled = !saving, onClick = {
+                    clearWrite()
+                    confirmDelete = true
+                }) { Text(stringResource(R.string.delete_assignment)) }
+            }
+        }
+        if (!confirmDelete) WriteFeedback(write)
+    }
+
+    if (confirmDelete) {
+        ConfirmDelete(
+            title = R.string.delete_assignment,
+            message = R.string.confirm_delete_assignment,
+            write = write,
+            onCancel = {
+                deleting = false
+                confirmDelete = false
+                clearWrite()
+            },
+            onDelete = {
+                deleting = true
+                onDelete()
+            }
+        )
+    }
+}
+
+@Composable
+internal fun AssignmentFormScreen(
+    assignmentId: Long?,
+    data: PlannerData,
+    today: LocalDate,
+    write: WriteState,
+    onSave: (AssignmentDraft) -> AssignmentValidation,
+    onOpenModules: () -> Unit,
+    onDone: () -> Unit
+) {
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    ObserveWrite(submitted, write, onDone) {
+        submitted = false
+        onDone()
+    }
+
+    PlannerScreen(title = stringResource(if (assignmentId == null) R.string.add_assignment else R.string.edit_assignment)) {
+        PlannerContent(data) { planner ->
+            val assignment = planner.assignments.firstOrNull { it.id == assignmentId }
+            if (assignmentId != null && assignment == null) {
+                Text(stringResource(R.string.error_missing_item))
+            } else if (planner.modules.isEmpty()) {
+                Text(stringResource(R.string.assignment_needs_module))
+                Action(R.string.open_modules, onOpenModules)
+            } else {
+                AssignmentFields(assignment, planner.modules, today, write) { draft ->
+                    val result = onSave(draft)
+                    submitted = result.assignment != null
+                    result
+                }
+            }
+        }
+        WriteFeedback(write)
+        TextButton(enabled = write != WriteState.Saving, onClick = onDone) {
+            Text(stringResource(R.string.cancel))
+        }
+    }
+}
+
+@Composable
+private fun AssignmentFields(
+    assignment: Assignment?,
+    modules: List<StudyModule>,
+    today: LocalDate,
+    write: WriteState,
+    onSave: (AssignmentDraft) -> AssignmentValidation
+) {
+    var title by rememberSaveable { mutableStateOf(assignment?.title.orEmpty()) }
+    var description by rememberSaveable { mutableStateOf(assignment?.description.orEmpty()) }
+    var moduleId by rememberSaveable { mutableStateOf(assignment?.moduleId) }
+    var date by rememberSaveable {
+        mutableStateOf(assignment?.let { dateLabel(it.dueEpochDay) } ?: today.toString())
+    }
+    var completed by rememberSaveable { mutableStateOf(assignment?.completed ?: false) }
+    var titleError by rememberSaveable { mutableStateOf<Int?>(null) }
+    var dateError by rememberSaveable { mutableStateOf<Int?>(null) }
+    var moduleError by rememberSaveable { mutableStateOf<Int?>(null) }
+    val enabled = write != WriteState.Saving
+
+    FormField(title, {
+        title = it
+        titleError = null
+    }, R.string.assignment_title, enabled, titleError)
+    Text(stringResource(R.string.module_label))
+    ChoiceMenu(
+        label = modules.firstOrNull { it.id == moduleId }?.name ?: stringResource(R.string.choose_module),
+        choices = modules,
+        choiceLabel = { it.name },
+        enabled = enabled,
+        onChoose = {
+            moduleId = it.id
+            moduleError = null
+        }
+    )
+    moduleError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+    FormField(description, { description = it }, R.string.assignment_description, enabled, singleLine = false)
+    FormField(date, {
+        date = it
+        dateError = null
+    }, R.string.assignment_due_date, enabled, dateError)
+
+    val completionLabel = stringResource(R.string.completed)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = completed,
+            onCheckedChange = { completed = it },
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = completionLabel }
+        )
+        Text(completionLabel)
+    }
+    Action(
+        R.string.save,
+        onClick = {
+            val result = onSave(AssignmentDraft(title, moduleId, description, date, completed))
+            titleError = result.titleError
+            moduleError = result.moduleError
+            dateError = result.dateError
+        },
+        enabled = enabled
+    )
+}
+
+@Composable
+private fun FormField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: Int,
+    enabled: Boolean,
+    error: Int? = null,
+    singleLine: Boolean = true
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(stringResource(label)) },
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        singleLine = singleLine,
+        isError = error != null,
+        supportingText = if (error == null) null else { { Text(stringResource(error)) } }
+    )
+}
+
+@Composable
+internal fun <T> ChoiceMenu(
+    label: String,
+    choices: List<T>,
+    choiceLabel: @Composable (T) -> String,
+    enabled: Boolean = true,
+    onChoose: (T) -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box {
+        OutlinedButton(enabled = enabled, onClick = { expanded = true }) { Text(label) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (choice in choices) {
+                DropdownMenuItem(text = { Text(choiceLabel(choice)) }, onClick = {
+                    expanded = false
+                    onChoose(choice)
+                })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ConfirmDelete(
+    title: Int,
+    message: Int,
+    write: WriteState,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val saving = write == WriteState.Saving
+    AlertDialog(
+        onDismissRequest = { if (!saving) onCancel() },
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(message))
+                WriteFeedback(write)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !saving, onClick = onDelete) { Text(stringResource(R.string.delete)) }
+        },
+        dismissButton = {
+            TextButton(enabled = !saving, onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+@Composable
+internal fun ObserveWrite(
+    submitted: Boolean,
+    state: WriteState,
+    onBack: () -> Unit,
+    onSuccess: () -> Unit
+) {
+    BackHandler(onBack = onBack)
+    // Observe the result from the current screen instance so rotation keeps the right back stack.
+    LaunchedEffect(submitted, state) {
+        if (submitted && state == WriteState.Saved) onSuccess()
+    }
+}
+
+@Composable
+internal fun WriteFeedback(state: WriteState) {
+    when (state) {
+        WriteState.Saving -> Text(stringResource(R.string.saving))
+        is WriteState.Failed -> Text(stringResource(state.message), color = MaterialTheme.colorScheme.error)
+        else -> Unit
+    }
+}
+
+internal fun dateLabel(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).toString()
