@@ -13,3 +13,14 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Android Studio
+.idea/
+*.iml
+
+# Local configuration
+local.properties
+
+# Gradle and build outputs
+.gradle/
+**/build/
