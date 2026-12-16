@@ -1,3 +1,20 @@
 <resources>
     <string name="app_name">CampusPlanner</string>
+    <string name="dashboard">Dashboard</string>
+    <string name="assignments">Assignments</string>
+    <string name="assignment_detail">Assignment detail</string>
+    <string name="add_assignment">Add assignment</string>
+    <string name="edit_assignment">Edit assignment</string>
+    <string name="modules">Modules</string>
+    <string name="study_environment">Study environment</string>
+    <string name="open_sample_assignment">Open sample assignment</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="dashboard_pending">Assignment totals and deadlines will appear here once storage is connected.</string>
+    <string name="assignments_pending">Assignment storage is pending. Open the sample to try navigation.</string>
+    <string name="assignment_detail_pending">Sample assignment (ID %1$d). Saved assignment details are pending.</string>
+    <string name="add_assignment_pending">The assignment form is pending.</string>
+    <string name="edit_assignment_pending">Editing sample assignment (ID %1$d). The assignment form is pending.</string>
+    <string name="modules_pending">Module management is pending.</string>
+    <string name="environment_pending">Sensor feedback and focus sessions are pending.</string>
 </resources>
