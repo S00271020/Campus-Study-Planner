@@ -1,7 +1,10 @@
 package com.example.campusplanner.data
 
 /** Keeps database operations in one place for the ViewModel and integration tests. */
-internal class PlannerRepository(private val dao: PlannerDao) {
+internal class PlannerRepository(
+    private val dao: PlannerDao,
+    private val onAssignmentChanged: suspend (Long) -> Unit = {}
+) {
     val modules = dao.observeModules()
     val assignments = dao.observeAssignments()
 
@@ -17,20 +20,30 @@ internal class PlannerRepository(private val dao: PlannerDao) {
     suspend fun deleteModule(id: Long): Boolean = dao.deleteUnusedModule(id) == 1
 
     suspend fun saveAssignment(id: Long?, assignment: Assignment): Boolean {
-        return if (id == null) {
+        val savedId = if (id == null) {
             dao.insertAssignment(assignment)
-            true
         } else {
             // Edit updates only form columns, leaving the photo reference intact.
-            dao.editAssignment(
+            val edited = dao.editAssignment(
                 id, assignment.moduleId, assignment.title, assignment.description,
                 assignment.dueEpochDay, assignment.completed
-            ) == 1
+            )
+            if (edited != 1) return false
+            id
         }
+        onAssignmentChanged(savedId)
+        return true
     }
 
-    suspend fun setCompleted(id: Long, completed: Boolean): Boolean =
-        dao.setCompleted(id, completed) == 1
+    suspend fun setCompleted(id: Long, completed: Boolean): Boolean {
+        if (dao.setCompleted(id, completed) != 1) return false
+        onAssignmentChanged(id)
+        return true
+    }
 
-    suspend fun deleteAssignment(id: Long): Boolean = dao.deleteAssignment(id) == 1
+    suspend fun deleteAssignment(id: Long): Boolean {
+        if (dao.deleteAssignment(id) != 1) return false
+        onAssignmentChanged(id)
+        return true
+    }
 }

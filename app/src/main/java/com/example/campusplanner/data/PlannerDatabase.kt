@@ -47,6 +47,9 @@ internal interface PlannerDao {
     @Query("SELECT * FROM assignments ORDER BY dueEpochDay, id")
     fun observeAssignments(): Flow<List<Assignment>>
 
+    @Query("SELECT * FROM assignments WHERE id = :id")
+    suspend fun findAssignment(id: Long): Assignment?
+
     @Insert
     suspend fun insertModule(module: StudyModule): Long
 

@@ -34,7 +34,7 @@ private const val CREATE_ASSIGNMENT_ID = 0L
 
 /** Owns the planner back stack and translates screen actions into route changes. */
 @Composable
-internal fun PlannerNavHost(planner: PlannerViewModel) {
+internal fun PlannerNavHost(planner: PlannerViewModel, reminderControl: @Composable () -> Unit = {}) {
     val navController = rememberNavController()
     val data by planner.data.collectAsStateWithLifecycle()
     val today by planner.today.collectAsStateWithLifecycle()
@@ -61,6 +61,7 @@ internal fun PlannerNavHost(planner: PlannerViewModel) {
                 DashboardScreen(
                     data = data,
                     today = today,
+                    reminderControl = reminderControl,
                     onAssignments = { open(ASSIGNMENTS) },
                     onModules = { open(MODULES) },
                     onStudyEnvironment = { open(STUDY_ENVIRONMENT) }

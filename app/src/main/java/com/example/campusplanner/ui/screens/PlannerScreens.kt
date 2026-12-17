@@ -36,6 +36,7 @@ import java.time.LocalDate
 internal fun DashboardScreen(
     data: PlannerData,
     today: LocalDate,
+    reminderControl: @Composable () -> Unit,
     onAssignments: () -> Unit,
     onModules: () -> Unit,
     onStudyEnvironment: () -> Unit
@@ -55,6 +56,7 @@ internal fun DashboardScreen(
         Action(R.string.assignments, onAssignments)
         Action(R.string.modules, onModules)
         Action(R.string.study_environment, onStudyEnvironment)
+        reminderControl()
     }
 }
 

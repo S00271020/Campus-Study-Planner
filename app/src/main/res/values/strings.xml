@@ -1,5 +1,10 @@
 <resources>
     <string name="app_name">CampusPlanner</string>
+    <string name="deadline_channel">Assignment deadlines</string>
+    <string name="deadline_notification_title">Assignment due today</string>
+    <string name="deadline_notifications_off">Deadline reminders need notifications.</string>
+    <string name="deadline_notifications_enable">Enable deadline reminders</string>
+    <string name="deadline_notifications_settings">Open notification settings</string>
     <string name="dashboard">Dashboard</string>
     <string name="assignments">Assignments</string>
     <string name="assignment_detail">Assignment detail</string>

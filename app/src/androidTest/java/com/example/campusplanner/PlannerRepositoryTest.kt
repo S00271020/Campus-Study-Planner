@@ -57,4 +57,38 @@ class PlannerRepositoryTest {
         assertTrue(repository.deleteModule(module.id))
         assertTrue(repository.modules.first().isEmpty())
     }
+
+    @Test
+    fun reportsCommittedAssignmentChangesToReminderCallback() = runBlocking {
+        val dao = database.plannerDao()
+        val updates = mutableListOf<Pair<Long, Assignment?>>()
+        val planner = PlannerRepository(dao) { id -> updates += id to dao.findAssignment(id) }
+        assertTrue(planner.saveModule(null, "Databases"))
+        val module = planner.modules.first().single()
+
+        assertTrue(planner.saveAssignment(null, Assignment(
+            moduleId = module.id,
+            title = "SQL practice",
+            description = null,
+            dueEpochDay = 21_000,
+            completed = false
+        )))
+        val saved = planner.assignments.first().single()
+        assertTrue(planner.saveAssignment(saved.id, saved.copy(dueEpochDay = 21_001)))
+        assertTrue(planner.setCompleted(saved.id, true))
+        assertTrue(planner.setCompleted(saved.id, false))
+        assertTrue(planner.deleteAssignment(saved.id))
+        assertFalse(planner.deleteAssignment(saved.id))
+
+        assertEquals(
+            listOf(
+                saved.id to saved,
+                saved.id to saved.copy(dueEpochDay = 21_001),
+                saved.id to saved.copy(dueEpochDay = 21_001, completed = true),
+                saved.id to saved.copy(dueEpochDay = 21_001),
+                saved.id to null
+            ),
+            updates
+        )
+    }
 }
