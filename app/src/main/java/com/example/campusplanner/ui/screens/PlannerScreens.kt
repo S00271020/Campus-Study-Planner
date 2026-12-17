@@ -1,12 +1,16 @@
 package com.example.campusplanner.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -21,8 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -136,6 +142,7 @@ internal fun AssignmentsScreen(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun ModulesScreen(
     data: PlannerData,
     write: WriteState,
@@ -171,15 +178,21 @@ internal fun ModulesScreen(
             planner.modules.forEach { module ->
                 Text(module.name, style = MaterialTheme.typography.titleMedium)
                 val inUse = planner.assignments.any { it.moduleId == module.id }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        clearWrite()
-                        selectedId = module.id
-                        name = module.name
-                        showNameError = false
-                        editDialog = true
-                    }) { Text(stringResource(R.string.rename_module)) }
+                val renameLabel = stringResource(R.string.rename_module_accessibility, module.name)
+                val deleteLabel = stringResource(R.string.delete_module_accessibility, module.name)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
+                        modifier = Modifier.semantics { contentDescription = renameLabel },
+                        onClick = {
+                            clearWrite()
+                            selectedId = module.id
+                            name = module.name
+                            showNameError = false
+                            editDialog = true
+                        }
+                    ) { Text(stringResource(R.string.rename_module)) }
+                    TextButton(
+                        modifier = Modifier.semantics { contentDescription = deleteLabel },
                         enabled = !inUse,
                         onClick = {
                             clearWrite()
@@ -205,7 +218,10 @@ internal fun ModulesScreen(
             onDismissRequest = ::dismiss,
             title = { Text(stringResource(if (selectedId == null) R.string.add_module else R.string.rename_module)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = {
@@ -214,6 +230,7 @@ internal fun ModulesScreen(
                         },
                         label = { Text(stringResource(R.string.module_name)) },
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                         enabled = !saving,
                         isError = showNameError,
                         supportingText = if (showNameError) {
@@ -239,9 +256,14 @@ internal fun ModulesScreen(
     }
 
     deleteId?.let { id ->
+        val moduleName = (data as? PlannerData.Ready)?.modules?.firstOrNull { it.id == id }?.name
         ConfirmDelete(
             title = R.string.delete_module,
-            message = R.string.confirm_delete_module,
+            message = if (moduleName == null) {
+                stringResource(R.string.confirm_delete_module)
+            } else {
+                stringResource(R.string.confirm_delete_named_module, moduleName)
+            },
             write = write,
             onCancel = {
                 deleteId = null
@@ -276,26 +298,29 @@ internal fun Action(label: Int, onClick: () -> Unit, enabled: Boolean = true) {
 @Composable
 internal fun PlannerScreen(
     title: String,
-    message: String? = null,
     onBack: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (onBack != null) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val verticalPadding = if (maxHeight < 480.dp) 12.dp else 24.dp
+        Column(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (onBack != null) {
+                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() }
+            )
+            content()
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() }
-        )
-        if (message != null) Text(message, style = MaterialTheme.typography.bodyLarge)
-        content()
     }
 }

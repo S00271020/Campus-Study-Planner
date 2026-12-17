@@ -74,6 +74,9 @@
     <string name="rename_module">Rename</string>
     <string name="delete_module">Delete module</string>
     <string name="confirm_delete_module">Delete this unused module?</string>
+    <string name="confirm_delete_named_module">Delete the unused module “%1$s”?</string>
+    <string name="rename_module_accessibility">Rename %1$s</string>
+    <string name="delete_module_accessibility">Delete %1$s</string>
     <string name="module_in_use">Move or delete its assignments before deleting this module.</string>
     <string name="module_name">Module name</string>
     <string name="no_modules">No modules yet.</string>
@@ -90,7 +93,9 @@
     <string name="mark_pending">Mark incomplete</string>
     <string name="delete_assignment">Delete assignment</string>
     <string name="confirm_delete_assignment">Permanently delete this assignment?</string>
+    <string name="confirm_delete_named_assignment">Permanently delete “%1$s”?</string>
     <string name="delete">Delete</string>
+    <string name="remove">Remove</string>
     <string name="save">Save</string>
     <string name="saving">Saving…</string>
     <string name="loading_planner">Loading planner…</string>
@@ -99,6 +104,7 @@
     <string name="error_missing_item">This item is no longer available.</string>
     <string name="error_delete_module">This module could not be deleted. Check whether it still has assignments.</string>
     <string name="error_title">Enter a title.</string>
+    <string name="assignment_validation_summary">Check the highlighted fields before saving.</string>
     <string name="error_module">Choose an existing module.</string>
     <string name="error_date">Enter a valid date in YYYY-MM-DD format.</string>
     <string name="error_module_name">Enter a module name.</string>

@@ -1,7 +1,10 @@
 package com.example.campusplanner.ui.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,11 +59,15 @@ internal fun PlannerNavHost(
         navController.navigate(route) { launchSingleTop = true }
     }
 
-    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets.safeDrawing
+    ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = DASHBOARD,
-            modifier = Modifier.padding(innerPadding)
+            // The scroll viewport must end above the keyboard and system bars.
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         ) {
             composable(DASHBOARD) {
                 DashboardScreen(

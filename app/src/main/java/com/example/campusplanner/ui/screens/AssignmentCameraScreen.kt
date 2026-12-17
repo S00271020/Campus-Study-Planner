@@ -16,7 +16,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,9 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -176,7 +180,12 @@ private fun CameraPreview(
         return
     }
 
-    AndroidView(factory = { view }, modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { view },
+            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(4f / 3f)
+        )
+    }
     if (capture == null) Text(stringResource(R.string.camera_loading))
     if (captureError) Text(stringResource(R.string.error_camera_capture), color = MaterialTheme.colorScheme.error)
 

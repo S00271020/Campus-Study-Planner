@@ -6,7 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -24,7 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.campusplanner.R
@@ -51,6 +59,7 @@ internal fun AssignmentDetailScreen(
     clearWrite: () -> Unit,
     onBack: () -> Unit
 ) {
+    val assignment = (data as? PlannerData.Ready)?.assignments?.firstOrNull { it.id == assignmentId }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var confirmRemovePhoto by rememberSaveable { mutableStateOf(false) }
@@ -68,7 +77,6 @@ internal fun AssignmentDetailScreen(
     val saving = write == WriteState.Saving
     PlannerScreen(title = stringResource(R.string.assignment_detail), onBack = onBack) {
         PlannerContent(data) { planner ->
-            val assignment = planner.assignments.firstOrNull { it.id == assignmentId }
             if (assignment == null) {
                 Text(stringResource(R.string.error_missing_item))
             } else {
@@ -106,7 +114,11 @@ internal fun AssignmentDetailScreen(
     if (confirmDelete) {
         ConfirmDelete(
             title = R.string.delete_assignment,
-            message = R.string.confirm_delete_assignment,
+            message = if (assignment == null) {
+                stringResource(R.string.confirm_delete_assignment)
+            } else {
+                stringResource(R.string.confirm_delete_named_assignment, assignment.title)
+            },
             write = write,
             onCancel = {
                 deleting = false
@@ -122,7 +134,7 @@ internal fun AssignmentDetailScreen(
     if (confirmRemovePhoto) {
         ConfirmDelete(
             title = R.string.remove_assignment_photo,
-            message = R.string.confirm_remove_assignment_photo,
+            message = stringResource(R.string.confirm_remove_assignment_photo),
             write = write,
             onCancel = {
                 removingPhoto = false
@@ -132,7 +144,8 @@ internal fun AssignmentDetailScreen(
             onDelete = {
                 removingPhoto = true
                 onRemovePhoto()
-            }
+            },
+            confirmLabel = R.string.remove
         )
     }
 }
@@ -218,15 +231,33 @@ private fun AssignmentFields(
         dateError = null
     }, R.string.assignment_due_date, enabled, dateError)
 
-    val completionLabel = stringResource(R.string.completed)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(
+                value = completed,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = { completed = it }
+            )
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Checkbox(
             checked = completed,
-            onCheckedChange = { completed = it },
-            enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = completionLabel }
+            onCheckedChange = null,
+            enabled = enabled
         )
-        Text(completionLabel)
+        Text(stringResource(R.string.completed))
+    }
+    if (titleError != null || dateError != null || moduleError != null) {
+        Text(
+            stringResource(R.string.assignment_validation_summary),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
     }
     Action(
         R.string.save,
@@ -286,23 +317,31 @@ internal fun <T> ChoiceMenu(
 @Composable
 internal fun ConfirmDelete(
     title: Int,
-    message: Int,
+    message: String,
     write: WriteState,
     onCancel: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    confirmLabel: Int = R.string.delete
 ) {
     val saving = write == WriteState.Saving
     AlertDialog(
         onDismissRequest = { if (!saving) onCancel() },
         title = { Text(stringResource(title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(message))
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(message)
                 WriteFeedback(write)
             }
         },
         confirmButton = {
-            TextButton(enabled = !saving, onClick = onDelete) { Text(stringResource(R.string.delete)) }
+            TextButton(
+                enabled = !saving,
+                onClick = onDelete,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) { Text(stringResource(confirmLabel)) }
         },
         dismissButton = {
             TextButton(enabled = !saving, onClick = onCancel) { Text(stringResource(R.string.cancel)) }
@@ -326,9 +365,14 @@ internal fun ObserveWrite(
 
 @Composable
 internal fun WriteFeedback(state: WriteState) {
+    val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     when (state) {
-        WriteState.Saving -> Text(stringResource(R.string.saving))
-        is WriteState.Failed -> Text(stringResource(state.message), color = MaterialTheme.colorScheme.error)
+        WriteState.Saving -> Text(stringResource(R.string.saving), modifier = status)
+        is WriteState.Failed -> Text(
+            stringResource(state.message),
+            modifier = status,
+            color = MaterialTheme.colorScheme.error
+        )
         else -> Unit
     }
 }
