@@ -1,5 +1,26 @@
 <resources>
     <string name="app_name">CampusPlanner</string>
+    <string name="assignment_photo">Study-note photo</string>
+    <string name="assignment_photo_description">Saved photo of the assignment study note</string>
+    <string name="no_assignment_photo">No study-note photo attached.</string>
+    <string name="loading_assignment_photo">Loading study-note photo…</string>
+    <string name="error_photo_missing">This photo could not be opened. You can replace or remove it.</string>
+    <string name="add_assignment_photo">Add photo</string>
+    <string name="replace_assignment_photo">Replace photo</string>
+    <string name="remove_assignment_photo">Remove photo</string>
+    <string name="confirm_remove_assignment_photo">Permanently remove this study-note photo?</string>
+    <string name="assignment_camera">Capture study note</string>
+    <string name="camera_permission_needed">Allow camera access to attach a study-note photo.</string>
+    <string name="camera_permission_allow">Allow camera access</string>
+    <string name="camera_permission_settings">Open app settings</string>
+    <string name="camera_unavailable">No camera is available on this device.</string>
+    <string name="camera_loading">Opening camera…</string>
+    <string name="error_camera_start">Could not open the camera.</string>
+    <string name="retry_camera">Retry camera</string>
+    <string name="take_assignment_photo">Take photo</string>
+    <string name="taking_assignment_photo">Taking photo…</string>
+    <string name="error_camera_capture">Could not take the photo. Try again.</string>
+    <string name="error_photo_save">Could not update the study-note photo. Try again.</string>
     <string name="deadline_channel">Assignment deadlines</string>
     <string name="deadline_notification_title">Assignment due today</string>
     <string name="deadline_notifications_off">Deadline reminders need notifications.</string>

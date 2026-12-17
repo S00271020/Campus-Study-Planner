@@ -83,7 +83,17 @@ internal class PlannerViewModel(private val repository: PlannerRepository) : Vie
     fun deleteAssignment(id: Long) =
         write(R.string.error_missing_item) { repository.deleteAssignment(id) }
 
-    private fun write(unsuccessfulMessage: Int, action: suspend () -> Boolean) {
+    fun replaceAssignmentPhoto(id: Long, name: String?) =
+        write(
+            unsuccessfulMessage = R.string.error_photo_save,
+            failureMessage = R.string.error_photo_save
+        ) { repository.replaceAssignmentPhoto(id, name) }
+
+    private fun write(
+        unsuccessfulMessage: Int,
+        failureMessage: Int = R.string.error_write,
+        action: suspend () -> Boolean
+    ) {
         if (mutableWrite.value == WriteState.Saving) return
         mutableWrite.value = WriteState.Saving
         viewModelScope.launch {
@@ -93,7 +103,7 @@ internal class PlannerViewModel(private val repository: PlannerRepository) : Vie
                 throw error
             } catch (error: Exception) {
                 Log.e("Planner", "Unable to save planner changes", error)
-                WriteState.Failed(R.string.error_write)
+                WriteState.Failed(failureMessage)
             }
         }
     }

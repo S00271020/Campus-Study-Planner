@@ -14,6 +14,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.campusplanner.R
+import com.example.campusplanner.photos.AssignmentPhotoStore
+import com.example.campusplanner.ui.screens.AssignmentCameraScreen
 import com.example.campusplanner.ui.screens.AssignmentDetailScreen
 import com.example.campusplanner.ui.screens.AssignmentFormScreen
 import com.example.campusplanner.ui.screens.AssignmentsScreen
@@ -27,6 +29,7 @@ private const val DASHBOARD = "dashboard"
 private const val ASSIGNMENTS = "assignments"
 private const val ASSIGNMENT_DETAIL = "assignment-detail"
 private const val ASSIGNMENT_FORM = "assignment-form"
+private const val ASSIGNMENT_CAMERA = "assignment-camera"
 private const val MODULES = "modules"
 private const val STUDY_ENVIRONMENT = "study-environment"
 private const val ASSIGNMENT_ID = "assignmentId"
@@ -34,7 +37,11 @@ private const val CREATE_ASSIGNMENT_ID = 0L
 
 /** Owns the planner back stack and translates screen actions into route changes. */
 @Composable
-internal fun PlannerNavHost(planner: PlannerViewModel, reminderControl: @Composable () -> Unit = {}) {
+internal fun PlannerNavHost(
+    planner: PlannerViewModel,
+    photos: AssignmentPhotoStore? = null,
+    reminderControl: @Composable () -> Unit = {}
+) {
     val navController = rememberNavController()
     val data by planner.data.collectAsStateWithLifecycle()
     val today by planner.today.collectAsStateWithLifecycle()
@@ -84,12 +91,30 @@ internal fun PlannerNavHost(planner: PlannerViewModel, reminderControl: @Composa
                     assignmentId = id,
                     data = data,
                     write = write,
+                    photos = photos,
+                    onOpenCamera = { open("$ASSIGNMENT_CAMERA/$id") },
+                    onRemovePhoto = { planner.replaceAssignmentPhoto(id, null) },
                     onEdit = { open("$ASSIGNMENT_FORM?$ASSIGNMENT_ID=$id") },
                     onSetCompleted = { completed -> planner.setCompleted(id, completed) },
                     onDelete = { planner.deleteAssignment(id) },
                     clearWrite = planner::clearWrite,
                     onBack = goBack
                 )
+            }
+            if (photos != null) {
+                composable(
+                    route = "$ASSIGNMENT_CAMERA/{$ASSIGNMENT_ID}",
+                    arguments = listOf(navArgument(ASSIGNMENT_ID) { type = NavType.LongType })
+                ) { entry ->
+                    val id = requireNotNull(entry.arguments).getLong(ASSIGNMENT_ID)
+                    AssignmentCameraScreen(
+                        store = photos,
+                        write = write,
+                        onCaptured = { name -> planner.replaceAssignmentPhoto(id, name) },
+                        clearWrite = planner::clearWrite,
+                        onBack = goBack
+                    )
+                }
             }
             composable(
                 route = "$ASSIGNMENT_FORM?$ASSIGNMENT_ID={$ASSIGNMENT_ID}",

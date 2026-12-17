@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "modules")
@@ -81,7 +82,23 @@ internal interface PlannerDao {
     suspend fun setCompleted(id: Long, completed: Boolean): Int
 
     @Query("DELETE FROM assignments WHERE id = :id")
-    suspend fun deleteAssignment(id: Long): Int
+    suspend fun deleteAssignmentRow(id: Long): Int
+
+    @Query("UPDATE assignments SET photoPath = :name WHERE id = :id")
+    suspend fun updatePhotoName(id: Long, name: String?): Int
+
+    // Return the previous reference from the same transaction that changes it.
+    @Transaction
+    suspend fun replaceAssignmentPhoto(id: Long, name: String?): Assignment? {
+        val previous = findAssignment(id) ?: return null
+        return previous.takeIf { updatePhotoName(id, name) == 1 }
+    }
+
+    @Transaction
+    suspend fun removeAssignment(id: Long): Assignment? {
+        val previous = findAssignment(id) ?: return null
+        return previous.takeIf { deleteAssignmentRow(id) == 1 }
+    }
 }
 
 @Database(entities = [StudyModule::class, Assignment::class], version = 1)

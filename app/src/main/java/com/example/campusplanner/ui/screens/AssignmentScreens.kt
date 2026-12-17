@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.example.campusplanner.R
 import com.example.campusplanner.data.Assignment
 import com.example.campusplanner.data.StudyModule
+import com.example.campusplanner.photos.AssignmentPhotoStore
 import com.example.campusplanner.state.AssignmentDraft
 import com.example.campusplanner.state.AssignmentValidation
 import com.example.campusplanner.state.PlannerData
@@ -41,6 +42,9 @@ internal fun AssignmentDetailScreen(
     assignmentId: Long,
     data: PlannerData,
     write: WriteState,
+    photos: AssignmentPhotoStore?,
+    onOpenCamera: () -> Unit,
+    onRemovePhoto: () -> Unit,
     onEdit: () -> Unit,
     onSetCompleted: (Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -49,11 +53,16 @@ internal fun AssignmentDetailScreen(
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    ObserveWrite(deleting, write, onBack) {
+    var confirmRemovePhoto by rememberSaveable { mutableStateOf(false) }
+    var removingPhoto by rememberSaveable { mutableStateOf(false) }
+    ObserveWrite(deleting || removingPhoto, write, onBack) {
+        val goToList = deleting
         deleting = false
         confirmDelete = false
+        removingPhoto = false
+        confirmRemovePhoto = false
         clearWrite()
-        onBack()
+        if (goToList) onBack()
     }
 
     val saving = write == WriteState.Saving
@@ -73,13 +82,25 @@ internal fun AssignmentDetailScreen(
                 Action(R.string.edit_assignment, onEdit, enabled = !saving)
                 val completionLabel = if (assignment.completed) R.string.mark_pending else R.string.mark_complete
                 Action(completionLabel, { onSetCompleted(!assignment.completed) }, enabled = !saving)
+                if (photos != null) {
+                    AssignmentPhotoContent(
+                        photoName = assignment.photoPath,
+                        store = photos,
+                        saving = saving,
+                        onOpenCamera = onOpenCamera,
+                        onRemovePhoto = {
+                            clearWrite()
+                            confirmRemovePhoto = true
+                        }
+                    )
+                }
                 TextButton(enabled = !saving, onClick = {
                     clearWrite()
                     confirmDelete = true
                 }) { Text(stringResource(R.string.delete_assignment)) }
             }
         }
-        if (!confirmDelete) WriteFeedback(write)
+        if (!confirmDelete && !confirmRemovePhoto) WriteFeedback(write)
     }
 
     if (confirmDelete) {
@@ -95,6 +116,22 @@ internal fun AssignmentDetailScreen(
             onDelete = {
                 deleting = true
                 onDelete()
+            }
+        )
+    }
+    if (confirmRemovePhoto) {
+        ConfirmDelete(
+            title = R.string.remove_assignment_photo,
+            message = R.string.confirm_remove_assignment_photo,
+            write = write,
+            onCancel = {
+                removingPhoto = false
+                confirmRemovePhoto = false
+                clearWrite()
+            },
+            onDelete = {
+                removingPhoto = true
+                onRemovePhoto()
             }
         )
     }

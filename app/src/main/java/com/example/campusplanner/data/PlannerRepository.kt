@@ -1,8 +1,13 @@
 package com.example.campusplanner.data
 
+import com.example.campusplanner.photos.AssignmentPhotoStore
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
 /** Keeps database operations in one place for the ViewModel and integration tests. */
 internal class PlannerRepository(
     private val dao: PlannerDao,
+    private val photos: AssignmentPhotoStore? = null,
     private val onAssignmentChanged: suspend (Long) -> Unit = {}
 ) {
     val modules = dao.observeModules()
@@ -42,8 +47,30 @@ internal class PlannerRepository(
     }
 
     suspend fun deleteAssignment(id: Long): Boolean {
-        if (dao.deleteAssignment(id) != 1) return false
+        val removed = withContext(NonCancellable) {
+            val assignment = dao.removeAssignment(id) ?: return@withContext false
+            photos?.discard(assignment.photoPath)
+            true
+        }
+        if (!removed) return false
         onAssignmentChanged(id)
         return true
+    }
+
+    /** Takes ownership of a captured file and retires the old photo after the write commits. */
+    suspend fun replaceAssignmentPhoto(id: Long, name: String?): Boolean = withContext(NonCancellable) {
+        val store = photos ?: return@withContext false
+        val previous = try {
+            if (name == null || store.hasCapture(name)) dao.replaceAssignmentPhoto(id, name) else null
+        } catch (error: Exception) {
+            store.discard(name)
+            throw error
+        }
+        if (previous == null) {
+            store.discard(name)
+            return@withContext false
+        }
+        if (previous.photoPath != name) store.discard(previous.photoPath)
+        true
     }
 }
