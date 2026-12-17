@@ -6,14 +6,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.campusplanner.R
 import com.example.campusplanner.photos.AssignmentPhotoStore
 import com.example.campusplanner.ui.screens.AssignmentCameraScreen
 import com.example.campusplanner.ui.screens.AssignmentDetailScreen
@@ -21,7 +19,7 @@ import com.example.campusplanner.ui.screens.AssignmentFormScreen
 import com.example.campusplanner.ui.screens.AssignmentsScreen
 import com.example.campusplanner.ui.screens.DashboardScreen
 import com.example.campusplanner.ui.screens.ModulesScreen
-import com.example.campusplanner.ui.screens.PlannerScreen
+import com.example.campusplanner.ui.screens.StudyEnvironmentScreen
 import com.example.campusplanner.state.PlannerViewModel
 import com.example.campusplanner.state.WriteState
 
@@ -147,11 +145,7 @@ internal fun PlannerNavHost(
                 )
             }
             composable(STUDY_ENVIRONMENT) {
-                PlannerScreen(
-                    title = stringResource(R.string.study_environment),
-                    message = stringResource(R.string.environment_pending),
-                    onBack = goBack
-                )
+                StudyEnvironmentScreen(onBack = goBack)
             }
         }
     }

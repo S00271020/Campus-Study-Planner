@@ -76,7 +76,9 @@ class PlannerNavigationTest {
         compose.onNodeWithText("Databases").assertIsDisplayed()
         tap(R.string.back)
         tap(R.string.study_environment)
-        expectText(R.string.environment_pending)
+        tap(R.string.start_focus_session)
+        tap(R.string.stop_focus_session)
+        expectText(R.string.focus_session_finished)
         pressBack()
         expectText(R.string.dashboard)
     }
