@@ -17,8 +17,9 @@ import org.junit.Assert.*
 class ExampleInstrumentedTest {
     @Test
     fun useAppContext() {
-        // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.example.campusplanner", appContext.packageName)
+        val expectedPackage = InstrumentationRegistry.getArguments()
+            .getString("expectedApplicationId", "com.example.campusplanner")
+        assertEquals(expectedPackage, appContext.packageName)
     }
 }

@@ -1,9 +1,10 @@
 package com.example.campusplanner
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,7 +12,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.room.Room
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.campusplanner.data.PlannerDatabase
 import com.example.campusplanner.data.PlannerRepository
@@ -27,7 +27,7 @@ import org.junit.Test
 
 class PlannerNavigationTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -66,7 +66,7 @@ class PlannerNavigationTest {
         tap(R.string.edit_assignment)
         tap(R.string.cancel)
         expectText(R.string.assignment_detail)
-        pressBack()
+        dispatchBack()
         compose.onNodeWithText("Database lab").assertIsDisplayed()
     }
 
@@ -79,8 +79,13 @@ class PlannerNavigationTest {
         tap(R.string.start_focus_session)
         tap(R.string.stop_focus_session)
         expectText(R.string.focus_session_finished)
-        pressBack()
+        dispatchBack()
         expectText(R.string.dashboard)
+    }
+
+    private fun dispatchBack() {
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        compose.runOnIdle { dispatcher.onBackPressed() }
     }
 
     private fun tap(label: Int) {
